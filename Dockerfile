@@ -23,23 +23,19 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
 # Enable Apache modules
 RUN a2enmod rewrite headers
 
-# Use the production PHP configuration as a baseline, then apply our overrides
-# so that errors are hidden from end users and logged server-side instead.
+# Use production PHP configuration and hide errors from visitors
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/php/zz-travianz.ini "$PHP_INI_DIR/conf.d/zz-travianz.ini"
 
-# Set working directory
+# Include the actual game source in the image.
+# The local docker-compose bind mount is not available on hosted platforms.
 WORKDIR /var/www/html
+COPY --chown=www-data:www-data . /var/www/html/
 
-# Runtime source code is bind-mounted by docker-compose.
-# Keep only minimal folder bootstrap inside the image.
-RUN mkdir -p /var/www/html/var
+# The installer writes GameEngine/config.php and runtime state under var/.
+RUN mkdir -p /var/www/html/var /var/www/html/GameEngine/Prevention \
+    && chown -R www-data:www-data /var/www/html \
+    && chmod 775 /var/www/html/var /var/www/html/GameEngine/Prevention
 
-# Configure Apache to use /var/www/html as DocumentRoot
-RUN sed -i 's!/var/www/html!/var/www/html!g' /etc/apache2/sites-available/000-default.conf
-
-# Expose Apache port
 EXPOSE 80
-
-# Start Apache
 CMD ["apache2-foreground"]
